@@ -17,9 +17,9 @@ Browser (webcam) ──JPEG frame──▶ FastAPI (WebSocket) ──▶ Mediapi
                                                          LSTM ──▶ text
 ```
 
-- **Frontend**: `webapp/frontend/index.html` — bật webcam, gửi frame qua WebSocket, hiển thị chữ dịch.
-- **Backend**: `webapp/backend/main.py` — FastAPI, nhận frame → trích features → dự đoán.
-- **Model**: `webapp/models/LSTM-Mediapipe.keras` — LSTM input `(10 frame × 201 features)`, output 5 lớp.
+- **Frontend**: `src/frontend/index.html` — bật webcam, gửi frame qua WebSocket, hiển thị chữ dịch.
+- **Backend**: `src/backend/main.py` — FastAPI, nhận frame → trích features → dự đoán.
+- **Model**: `src/models/LSTM-Mediapipe.keras` — LSTM input `(10 frame × 201 features)`, output 5 lớp.
 
 ### Model đang có
 | Thuộc tính | Giá trị |
@@ -35,17 +35,12 @@ Browser (webcam) ──JPEG frame──▶ FastAPI (WebSocket) ──▶ Mediapi
 ## 2. Cài đặt & chạy web app
 
 ### Yêu cầu
-- Python **3.11** (TensorFlow chưa hỗ trợ 3.12+). Máy bạn dùng `uv` để cài Python 3.11:
-  ```bash
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  export PATH="$HOME/.local/bin:$PATH"
-  uv python install 3.11
-  ```
+- Python **3.11** (TensorFlow chưa hỗ trợ 3.12+).
 - GPU không bắt buộc (model rất nhẹ, chạy tốt trên CPU).
 
 ### Cài dependencies
 ```bash
-cd webapp/backend
+cd src/backend
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 ```
@@ -55,14 +50,50 @@ uv pip install --python .venv/bin/python -r requirements.txt
 > - `tensorflow-cpu>=2.16` để load model lưu bằng Keras 3 (Colab). Bản 2.14 load báo `Unrecognized keyword arguments: ['batch_shape', 'optional']`.
 > - `mediapipe==0.10.14` vì API cũ `mp.solutions.holistic` bị xóa từ bản 1.x.
 
-### Chạy
+### Chạy (Linux/macOS)
 ```bash
-cd webapp
+cd src
 ./run.sh        # uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 Mở `http://localhost:8000`, bật camera, ký hiệu một trong 5 màu.
 
 > **Quan trọng khi ký hiệu**: phải đứng đủ xa camera để camera thấy **cả thân trên** — feature được chuẩn hóa theo vị trí mũi và bề rộng vai nên không có pose landmarks là không dự đoán đúng.
+
+### Chạy (Windows)
+
+**Cách 1 — Cài Python 3.11 thông thường:**
+1. Tải Python 3.11 tại https://www.python.org/downloads/windows/ — khi cài **tích chọn "Add python.exe to PATH"**.
+2. Kiểm tra: `python --version` → phải ra `Python 3.11.x`.
+
+**Cách 2 — Dùng `uv` (khuyên dùng, cài Python 3.11 không cần cài thủ công):**
+```powershell
+# PowerShell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+$env:PATH = "$env:USERPROFILE\.local\bin;$env:PATH"
+uv python install 3.11
+```
+
+**Cài dependencies & chạy (PowerShell):**
+```powershell
+cd src\backend
+uv venv --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+.venv\Scripts\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Hoặc chạy 1 lệnh bằng file có sẵn (tự tạo venv + cài deps lần đầu):
+```bat
+:: CMD
+cd src
+run.bat
+```
+
+> Lưu ý Windows:
+> - Nếu PowerShell chặn chạy script: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+> - Webcam trên Windows cần cấp quyền camera cho trình duyệt.
+> - Lỗi `mediapipe` không có wheel → đảm bảo đúng **Python 3.11** (mediapipe 0.10.14 hỗ trợ 3.10–3.12).
+
+Mở `http://localhost:8000`, bật camera, ký hiệu một trong 5 màu.
 
 ---
 
@@ -216,7 +247,7 @@ from google.colab import files
 files.download('/content/drive/MyDrive/VietNam SignLanguage/LSTM-Mediapipe.keras')
 files.download('/content/drive/MyDrive/VietNam SignLanguage/classes.npy')
 ```
-Copy 2 file vào `webapp/models/` (ghi đè file cũ).
+Copy 2 file vào `src/models/` (ghi đè file cũ).
 
 ---
 
@@ -226,7 +257,7 @@ Copy 2 file vào `webapp/models/` (ghi đè file cũ).
 Hiện chỉ có 5 màu. LSA64 có **64 ký hiệu**. Cách làm:
 - Sửa `selected_word`/`colors` → thêm các ký hiệu muốn học (folder đúng tên).
 - Đổi `Dense(5)` → `Dense(n_lớp)`.
-- Train lại, thay model. **Feature extraction ở webapp không cần đổi** — chỉ cần `classes.npy` mới.
+- Train lại, thay model. **Feature extraction ở `src/backend` không cần đổi** — chỉ cần `classes.npy` mới.
 
 ### 4.2 Dùng ngôn ngữ ký hiệu Việt thật
 LSA64 chỉ là dữ liệu mô phỏng (tiếng Argentina). Để dịch đúng tiếng Việt cần:
