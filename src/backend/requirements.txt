@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+websockets
+numpy
+opencv-python-headless
+mediapipe==0.10.14
+tensorflow-cpu
+python-multipart

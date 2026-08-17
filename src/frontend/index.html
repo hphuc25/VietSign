@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dịch ngôn ngữ ký hiệu</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a; color: #e2e8f0;
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      padding: 2rem 1rem; gap: 1.5rem;
+    }
+    h1 { font-size: 1.5rem; }
+    #video { width: 640px; max-width: 100%; border-radius: 12px; transform: scaleX(-1); }
+    #status { font-size: 1rem; min-height: 1.5rem; color: #94a3b8; }
+    #output {
+      min-height: 90px; min-width: 320px; display: flex; align-items: center; justify-content: center;
+      background: #1e293b; border: 2px solid #334155; border-radius: 12px;
+      font-size: 2.5rem; font-weight: 700; padding: 1rem; text-align: center;
+    }
+    #confidence { font-size: 1rem; color: #94a3b8; }
+    .btn {
+      background: #3b82f6; color: #fff; border: none; border-radius: 8px;
+      padding: 0.75rem 1.5rem; font-size: 1rem; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Dịch ngôn ngữ ký hiệu</h1>
+  <video id="video" autoplay playsinline muted></video>
+  <div id="status">Chưa kết nối</div>
+  <div id="output">—</div>
+  <div id="confidence"></div>
+  <button id="toggle" class="btn">Bật camera</button>
+
+  <script>
+    const video = document.getElementById('video');
+    const statusEl = document.getElementById('status');
+    const outputEl = document.getElementById('output');
+    const confEl = document.getElementById('confidence');
+    const toggleBtn = document.getElementById('toggle');
+
+    let ws = null;
+    let stream = null;
+    let running = false;
+    const canvas = document.createElement('canvas');
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => statusEl.textContent = 'Kết nối OK';
+      ws.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        outputEl.textContent = data.word;
+        confEl.textContent = `Độ tin cậy: ${Math.round(data.confidence * 100)}%`;
+      };
+      ws.onclose = () => { statusEl.textContent = 'Mất kết nối'; };
+    }
+
+    async function start() {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+      video.srcObject = stream;
+      connect();
+      running = true;
+      toggleBtn.textContent = 'Tắt camera';
+      requestAnimationFrame(sendFrame);
+    }
+
+    function stop() {
+      running = false;
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      if (ws) { ws.close(); ws = null; }
+      video.srcObject = null;
+      statusEl.textContent = 'Đã dừng';
+      outputEl.textContent = '—';
+      confEl.textContent = '';
+      toggleBtn.textContent = 'Bật camera';
+    }
+
+    let lastSend = 0;
+    function sendFrame(ts) {
+      if (!running) return;
+      if (ts - lastSend >= 100) {
+        lastSend = ts;
+        if (ws && ws.readyState === WebSocket.OPEN && video.readyState >= 2) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext('2d').drawImage(video, 0, 0);
+          canvas.toBlob(b => ws.send(b), 'image/jpeg', 0.6);
+        }
+      }
+      requestAnimationFrame(sendFrame);
+    }
+
+    toggleBtn.onclick = () => running ? stop() : start();
+  </script>
+</body>
+</html>
